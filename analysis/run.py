@@ -6,8 +6,8 @@ output is also written to analysis/results/<check>.txt
 headed by the command that produced it.
 
     python3 analysis/run.py list
-    python3 analysis/run.py <check> [--quick] [--record] [--rc7p1 shift|pi] [--rc7p2 shift|pi]
-    python3 analysis/run.py linear|boomerang|weighted [--jobs N] [--rounds R]
+    python3 analysis/run.py <check> [--quick] [--record] [--threads N] [--rc7p1 shift|pi] [--rc7p2 shift|pi]
+    python3 analysis/run.py linear|boomerang|weighted|dissolve|inverse [--threads N] [--rounds R]
     python3 analysis/run.py linear|weighted --solver highs [--rounds R] [--linear-rounds R]
     python3 analysis/run.py all --quick
 
@@ -459,13 +459,13 @@ CHECKS = {
     "solvers": (c_solvers, False, False, "SAT and HiGHS minima agree on the round counts both reach (H, I)",
                 "about 15 min (more as the SAT tables grow)", "a few minutes"),
     "dissolve": (c_dissolve, False, False, "parameterized P2^(k) dependence-dissolution spectrum across rounds (J)",
-                 "about 2 min", "about 15 s"),
+                 "about 20 min", "about 15 s"),
     "inverse": (c_inverse, True, False, "InversePermute backward & cross-composition C_r(x) = P2_r^-1(P1_r(x)) analysis (K)",
-                "--rounds 7: about 15 min; --rounds 10: hours; resumes", "about 20 s"),
+                "--rounds 7: about 15 min; default --rounds 10: about 1,000-1,500 h uncached, ~1 min cached; resumes", "about 20 s"),
     "clearing": (c_clearing, False, False, "epilogue register and stack clearing instruction & runtime cost (L)",
                  "about 2 min", "about 25 s"),
 }
-HEAVY = ("linear", "boomerang", "weighted")  # skipped by 'all' without --quick: run them on their own
+HEAVY = ("linear", "boomerang", "weighted", "inverse")  # skipped by 'all' without --quick: run them on their own
 
 
 def run(name, quick, record):
@@ -506,8 +506,8 @@ def main():
     ap.add_argument("--jobs", type=int, default=JOBS,
                     help=f"worker processes for SAT / MILP bounds and parallel checks (default {JOBS})")
     ap.add_argument("--threads", type=int, default=None,
-                    help=f"worker threads/processes across SAT, HiGHS MILP cubes, and C checks (default: --jobs or $AREION_THREADS)")
-    ap.add_argument("--rounds", type=int, help="cap the Areion-512 round counts of the linear / boomerang / weighted / inverse tables")
+                    help="worker threads/processes across SAT, HiGHS MILP workers, and C checks (default: --jobs or $AREION_THREADS)")
+    ap.add_argument("--rounds", type=int, help="cap the round counts of linear / boomerang / weighted / dissolve / inverse")
     ap.add_argument("--linear-rounds", type=int, help="weighted: cap the weighted linear table separately (default: --rounds)")
     ap.add_argument("--solver", choices=("sat", "highs"), default="sat",
                     help="linear / weighted: fill the Areion-512 tables with the MILP solver HiGHS")

@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
-"""Track 2: Backward related-constant and single-permutation byte-activity
-models for InversePermute (P1^-1, P2^-1).
+"""Track 2: Backward related-constant, single-permutation, and coupled
+cross-composition byte-activity models for InversePermute (P1^-1, P2^-1)
+and C_r(x) = P2_r^-1(P1_r(x)).
 
-Verifies backward models against real InversePermute oracle traces
-(trace-inv), compares forward vs backward minimum active S-boxes under
-delta = free, delta = 0, and 1-byte single-permutation input differences,
-and compares forward vs backward byte-level impossible differentials.
+Verifies backward and cross-composition models against reference oracle traces
+(trace-inv, trace-cross), computes forward, backward, and coupled 2r-round
+minimum active S-boxes under delta = free, delta = 0, nonzero, and 1-byte
+input differences, and compares forward vs backward byte-level impossible
+differentials.
 """
 import argparse
 import collections
@@ -1294,7 +1296,7 @@ def _impdiff_worker(task):
             f"Areion-{width} r={r:2d} delta={dmode:4s} | FWD: forced_active={fi:2d} forced_zero={fa:2d} allzero_sat={str(fz):5s} | BWD: forced_active={bi:2d} forced_zero={ba:2d} allzero_sat={str(bz):5s}")
 
 
-def run_impdiff_comparison(r256, r512, max_rounds=7, threads=1):
+def run_impdiff_comparison(r256, r512, max_rounds=10, threads=1):
     """Compare forward vs backward byte-level impossible differentials for
     delta in ('free', 'full', 'zero')."""
     print("\n== Track 2.7: Forward vs Backward Byte-Level Impossible Differentials (impdiff)", flush=True)
@@ -1319,7 +1321,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--r256", type=int, default=10)
     ap.add_argument("--r512", type=int, default=15)
-    ap.add_argument("--rounds", type=int, default=9,
+    ap.add_argument("--rounds", type=int, default=10,
                     help="max round depth for 512 single-permutation, cross-composition, and impdiff")
     ap.add_argument("--time-limit", type=float, default=0.0,
                     help="per-cell HiGHS MILP time limit in seconds (0 = no limit)")
@@ -1327,7 +1329,7 @@ def main():
                     help="ignore cached bounds in analysis/build/inverse_bounds.json")
     ap.add_argument("--jobs", type=int, default=default_threads)
     ap.add_argument("--threads", type=int, default=None,
-                    help="total worker threads/processes across parallel curves and MILP cubes (default: --jobs or $AREION_THREADS)")
+                    help="total worker threads/processes across parallel curves and HiGHS workers (default: --jobs or $AREION_THREADS)")
     ap.add_argument("--gobin", help="path to analysis/build/analysis binary for trace-inv")
     ap.add_argument("--trace-n", type=int, default=200)
     a = ap.parse_args()

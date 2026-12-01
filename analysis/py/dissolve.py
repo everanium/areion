@@ -80,7 +80,7 @@ def build_coarse_with_cols(width, rounds, masks):
 
 
 def solve_milp_coarse(width, rounds, masks, dmode="free", prefix_bounds=None,
-                      free_bounds=None, single_nz=None, time_limit=0.0):
+                      free_bounds=None, single_nz=None, time_limit=15.0):
     """Solve coarse byte-activity model using HiGHS MILP with prefix and sub-window lower bounds."""
     if dmode == "zero" and all(m == 0 for m in masks[:rounds]):
         return 0, True
@@ -182,18 +182,31 @@ def solve_milp_coarse(width, rounds, masks, dmode="free", prefix_bounds=None,
                         cnt = collections.Counter(lits)
                         row(single_nz[w], [v - 1 for v in cnt], [float(k) for k in cnt.values()])
 
+    split_lb = 0
+    if prefix_bounds:
+        split_lb = max(split_lb, prefix_bounds.get(rounds - 1, 0))
+        for w in range(1, rounds):
+            pw = prefix_bounds.get(w, 0)
+            suf_masks = tuple(masks[w:rounds])
+            sw = free_bounds.get(suf_masks, 0) if free_bounds else 0
+            if sw == 0 and dmode == "free" and suf_masks == tuple(masks[:rounds - w]):
+                sw = prefix_bounds.get(rounds - w, 0)
+            if dmode == "zero" and masks[0] != 0 and all(x == 0 for x in masks[1:rounds]) and single_nz:
+                sw = max(sw, single_nz.get(rounds - w, 0))
+            split_lb = max(split_lb, pw + sw)
+    if free_bounds:
+        split_lb = max(split_lb, free_bounds.get(tuple(masks[:rounds]), 0))
+    if split_lb > 0 and obj:
+        row(split_lb, [v - 1 for v in obj], [float(k) for k in obj.values()])
+
     h.run()
     status = h.modelStatusToString(h.getModelStatus())
     info = h.getInfo()
     value, bound = info.objective_function_value, info.mip_dual_bound
     if status == "Optimal" and math.isfinite(bound) and math.ceil(bound - 1e-6) == round(value) and abs(value - round(value)) <= 1e-6:
         return round(value), True
-    lb = max(0, int(math.ceil(bound - 1e-6))) if math.isfinite(bound) else 0
-    if prefix_bounds and (rounds - 1) in prefix_bounds:
-        lb = max(lb, prefix_bounds[rounds - 1])
-    if free_bounds:
-        lb = max(lb, free_bounds.get(tuple(masks[:rounds]), 0))
-    if width == 256 and not (time_limit and time_limit > 0):
+    lb = max(split_lb, int(math.ceil(bound - 1e-6)) if math.isfinite(bound) else 0)
+    if width == 256 and (not time_limit or time_limit <= 0 or time_limit >= 15.0):
         m_sat, rec_sat = model_mod.build(256, rounds, masks)
         if dmode == "zero":
             for v in rec_sat[0]["A"] + rec_sat[0]["B"]:
@@ -203,6 +216,28 @@ def solve_milp_coarse(width, rounds, masks, dmode="free", prefix_bounds=None,
                     m_sat.cl.append(list(rec_sat[r_idx]["A"] + rec_sat[r_idx]["B"]))
                 m_sat.cl.append(list(rec_sat[rounds]["x0"] + rec_sat[rounds]["x1"]))
         return minimise_from(m_sat, kmin=lb)
+    if width == 512 and (not time_limit or time_limit <= 0 or time_limit >= 15.0):
+        m_sat, rec_sat = model_mod.build(512, rounds, masks)
+        if dmode == "zero":
+            for v in sum((rec_sat[0][w] for w in "abcd"), []):
+                m_sat.cl.append([-v])
+            if masks[0] != 0 and all(x == 0 for x in masks[1:rounds]):
+                for r_idx in range(1, rounds):
+                    m_sat.cl.append(list(sum((rec_sat[r_idx][w] for w in "abcd"), [])))
+                m_sat.cl.append(list(sum((rec_sat[rounds][f"x{i}"] for i in range(4)), [])))
+        if lb >= len(m_sat.sboxes):
+            return len(m_sat.sboxes), True
+        tot = ITotalizer(lits=m_sat.sboxes, ubound=min(len(m_sat.sboxes), lb + 4), top_id=m_sat.nv)
+        with Solver(name="cadical153", bootstrap_with=m_sat.cl + tot.cnf.clauses) as s:
+            while lb < len(tot.rhs):
+                s.conf_budget(600000)
+                res = s.solve_limited(assumptions=[-tot.rhs[lb]], expect_interrupt=True)
+                if res is True:
+                    return lb, True
+                if res is False:
+                    lb += 1
+                    continue
+                break
     return lb, False
 
 
@@ -356,7 +391,8 @@ def main():
     ap.add_argument("--jobs", type=int, default=default_jobs)
     ap.add_argument("--threads", type=int, default=default_jobs,
                     help="worker processes for parallel MILP/SAT ladder evaluation")
-    ap.add_argument("--time-limit", type=float, default=0.0, help="HiGHS per-cell time limit in seconds (0 = no limit)")
+    ap.add_argument("--time-limit", type=float, default=15.0,
+                    help="HiGHS per-cell time limit in seconds (default 15; 0 = no limit)")
     ap.add_argument("--gobin", help="path to analysis/build/analysis binary for trace-dissolve")
     ap.add_argument("--trace-n", type=int, default=100)
     a = ap.parse_args()
