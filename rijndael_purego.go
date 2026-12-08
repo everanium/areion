@@ -38,6 +38,7 @@ func rijndael256ExpandKeyBody(key *[32]byte, rk *[15][32]byte) {
 }
 
 func rijndael256ExpandKey(key *[32]byte, rk *[15][32]byte) {
+	preGrowSoftwareStack()
 	rijndael256ExpandKeyBody(key, rk)
 	wipeSoftwareStack()
 	clobberScratchGPRs()
@@ -82,6 +83,7 @@ func rijndael256InvertRoundKeysBody(drk, erk *[15][32]byte) {
 }
 
 func rijndael256InvertRoundKeys(drk, erk *[15][32]byte) {
+	preGrowSoftwareStack()
 	rijndael256InvertRoundKeysBody(drk, erk)
 	wipeSoftwareStack()
 	clobberScratchGPRs()
@@ -97,6 +99,7 @@ func rijndael256ExpandKeyDecBody(key *[32]byte, drk *[15][32]byte) {
 }
 
 func rijndael256ExpandKeyDec(key *[32]byte, drk *[15][32]byte) {
+	preGrowSoftwareStack()
 	rijndael256ExpandKeyDecBody(key, drk)
 	wipeSoftwareStack()
 	clobberScratchGPRs()
@@ -242,6 +245,7 @@ func rijndael256EncryptBlockSoftwareBody(rk *[15][32]byte, dst, src *[32]byte) {
 }
 
 func rijndael256EncryptBlockSoftware(rk *[15][32]byte, dst, src *[32]byte) {
+	preGrowSoftwareStack()
 	rijndael256EncryptBlockSoftwareBody(rk, dst, src)
 	wipeSoftwareStack()
 	clobberScratchGPRs()
@@ -296,6 +300,7 @@ func rijndael256DecryptBlockSoftwareBody(drk *[15][32]byte, dst, src *[32]byte) 
 }
 
 func rijndael256DecryptBlockSoftware(drk *[15][32]byte, dst, src *[32]byte) {
+	preGrowSoftwareStack()
 	rijndael256DecryptBlockSoftwareBody(drk, dst, src)
 	wipeSoftwareStack()
 	clobberScratchGPRs()
@@ -366,6 +371,7 @@ func rijndael256Encrypt4BlocksSoftwareBody(rk *[15][32]byte, dst, src *[4][32]by
 }
 
 func rijndael256Encrypt4BlocksSoftware(rk *[15][32]byte, dst, src *[4][32]byte) {
+	preGrowSoftwareStack()
 	rijndael256Encrypt4BlocksSoftwareBody(rk, dst, src)
 	wipeSoftwareStack()
 	clobberScratchGPRs()
@@ -436,6 +442,7 @@ func rijndael256Decrypt4BlocksSoftwareBody(drk *[15][32]byte, dst, src *[4][32]b
 }
 
 func rijndael256Decrypt4BlocksSoftware(drk *[15][32]byte, dst, src *[4][32]byte) {
+	preGrowSoftwareStack()
 	rijndael256Decrypt4BlocksSoftwareBody(drk, dst, src)
 	wipeSoftwareStack()
 	clobberScratchGPRs()

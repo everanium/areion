@@ -174,6 +174,7 @@ func roundBody(block, roundKey *Block) {
 // Round performs one standard AES encryption round (SubBytes, ShiftRows, MixColumns, AddRoundKey)
 // in portable pure Go software.
 func Round(block, roundKey *Block) {
+	preGrowSoftwareStack()
 	roundBody(block, roundKey)
 	wipeSoftwareStack()
 	clobberScratchGPRs()
@@ -191,6 +192,7 @@ func finalRoundBody(block, roundKey *Block) {
 // FinalRound performs one final AES encryption round (SubBytes, ShiftRows, AddRoundKey, no MixColumns)
 // in portable pure Go software.
 func FinalRound(block, roundKey *Block) {
+	preGrowSoftwareStack()
 	finalRoundBody(block, roundKey)
 	wipeSoftwareStack()
 	clobberScratchGPRs()
@@ -249,6 +251,7 @@ func xorBlockBody(dst, a, b *Block) {
 
 // XorBlock sets dst = a ⊕ b on 16-byte blocks.
 func XorBlock(dst, a, b *Block) {
+	preGrowSoftwareStack()
 	xorBlockBody(dst, a, b)
 	wipeSoftwareStack()
 	clobberScratchGPRs()
@@ -261,6 +264,7 @@ func xorBlock4Body(dst, a, b *Block4) {
 
 // XorBlock4 sets dst = a ⊕ b on 64-byte (4-block) vectors.
 func XorBlock4(dst, a, b *Block4) {
+	preGrowSoftwareStack()
 	xorBlock4Body(dst, a, b)
 	wipeSoftwareStack()
 	clobberScratchGPRs()

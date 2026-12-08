@@ -121,6 +121,7 @@ func vistrutah256EncryptBlockSoftBody(dst, src, key *[32]byte, rounds int) {
 }
 
 func vistrutah256EncryptBlockSoft(dst, src, key *[32]byte, rounds int) {
+	preGrowSoftwareStack()
 	vistrutah256EncryptBlockSoftBody(dst, src, key, rounds)
 	wipeSoftwareStack()
 	clobberScratchGPRs()
@@ -191,6 +192,7 @@ func vistrutah256DecryptBlockSoftBody(dst, src, key *[32]byte, rounds int) {
 }
 
 func vistrutah256DecryptBlockSoft(dst, src, key *[32]byte, rounds int) {
+	preGrowSoftwareStack()
 	vistrutah256DecryptBlockSoftBody(dst, src, key, rounds)
 	wipeSoftwareStack()
 	clobberScratchGPRs()
@@ -279,6 +281,7 @@ func vistrutah256Encrypt4BlocksSoftBody(dst, src *[4][32]byte, key *[32]byte, ro
 }
 
 func vistrutah256Encrypt4BlocksSoft(dst, src *[4][32]byte, key *[32]byte, rounds int) {
+	preGrowSoftwareStack()
 	vistrutah256Encrypt4BlocksSoftBody(dst, src, key, rounds)
 	wipeSoftwareStack()
 	clobberScratchGPRs()
@@ -377,6 +380,7 @@ func vistrutah256Decrypt4BlocksSoftBody(dst, src *[4][32]byte, key *[32]byte, ro
 }
 
 func vistrutah256Decrypt4BlocksSoft(dst, src *[4][32]byte, key *[32]byte, rounds int) {
+	preGrowSoftwareStack()
 	vistrutah256Decrypt4BlocksSoftBody(dst, src, key, rounds)
 	wipeSoftwareStack()
 	clobberScratchGPRs()
@@ -584,6 +588,7 @@ func vistrutah512EncryptBlock256SoftBody(dst, src *[64]byte, key *[32]byte, roun
 }
 
 func vistrutah512EncryptBlock256Soft(dst, src *[64]byte, key *[32]byte, rounds int) {
+	preGrowSoftwareStack()
 	vistrutah512EncryptBlock256SoftBody(dst, src, key, rounds)
 	wipeSoftwareStack()
 	clobberScratchGPRs()
@@ -599,6 +604,7 @@ func vistrutah512DecryptBlock256SoftBody(dst, src *[64]byte, key *[32]byte, roun
 }
 
 func vistrutah512DecryptBlock256Soft(dst, src *[64]byte, key *[32]byte, rounds int) {
+	preGrowSoftwareStack()
 	vistrutah512DecryptBlock256SoftBody(dst, src, key, rounds)
 	wipeSoftwareStack()
 	clobberScratchGPRs()
@@ -614,6 +620,7 @@ func vistrutah512EncryptBlock512SoftBody(dst, src, key *[64]byte, rounds int) {
 }
 
 func vistrutah512EncryptBlock512Soft(dst, src, key *[64]byte, rounds int) {
+	preGrowSoftwareStack()
 	vistrutah512EncryptBlock512SoftBody(dst, src, key, rounds)
 	wipeSoftwareStack()
 	clobberScratchGPRs()
@@ -629,6 +636,7 @@ func vistrutah512DecryptBlock512SoftBody(dst, src, key *[64]byte, rounds int) {
 }
 
 func vistrutah512DecryptBlock512Soft(dst, src, key *[64]byte, rounds int) {
+	preGrowSoftwareStack()
 	vistrutah512DecryptBlock512SoftBody(dst, src, key, rounds)
 	wipeSoftwareStack()
 	clobberScratchGPRs()
@@ -646,6 +654,7 @@ func vistrutah512Encrypt4Blocks256SoftBody(dst, src *[4][64]byte, key *[32]byte,
 }
 
 func vistrutah512Encrypt4Blocks256Soft(dst, src *[4][64]byte, key *[32]byte, rounds int) {
+	preGrowSoftwareStack()
 	vistrutah512Encrypt4Blocks256SoftBody(dst, src, key, rounds)
 	wipeSoftwareStack()
 	clobberScratchGPRs()
@@ -663,6 +672,7 @@ func vistrutah512Decrypt4Blocks256SoftBody(dst, src *[4][64]byte, key *[32]byte,
 }
 
 func vistrutah512Decrypt4Blocks256Soft(dst, src *[4][64]byte, key *[32]byte, rounds int) {
+	preGrowSoftwareStack()
 	vistrutah512Decrypt4Blocks256SoftBody(dst, src, key, rounds)
 	wipeSoftwareStack()
 	clobberScratchGPRs()
@@ -680,6 +690,7 @@ func vistrutah512Encrypt4Blocks512SoftBody(dst, src *[4][64]byte, key *[64]byte,
 }
 
 func vistrutah512Encrypt4Blocks512Soft(dst, src *[4][64]byte, key *[64]byte, rounds int) {
+	preGrowSoftwareStack()
 	vistrutah512Encrypt4Blocks512SoftBody(dst, src, key, rounds)
 	wipeSoftwareStack()
 	clobberScratchGPRs()
@@ -697,6 +708,7 @@ func vistrutah512Decrypt4Blocks512SoftBody(dst, src *[4][64]byte, key *[64]byte,
 }
 
 func vistrutah512Decrypt4Blocks512Soft(dst, src *[4][64]byte, key *[64]byte, rounds int) {
+	preGrowSoftwareStack()
 	vistrutah512Decrypt4Blocks512SoftBody(dst, src, key, rounds)
 	wipeSoftwareStack()
 	clobberScratchGPRs()

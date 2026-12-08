@@ -3,6 +3,8 @@ package areion
 import (
 	"encoding/binary"
 	"runtime"
+	"runtime/debug"
+	"sync/atomic"
 	"testing"
 )
 
@@ -1476,4 +1478,157 @@ func TestFusedKernelsLeaveNoSecretInFrame(t *testing.T) {
 			}
 		})
 	}
+}
+
+//go:noinline
+func syncPreemptSafePoint(depth int) int {
+	if depth <= 0 {
+		return 0
+	}
+	return syncPreemptSafePoint(depth-1) + 1
+}
+
+func TestFreshGoroutineStackNoSplitDuringWipe(t *testing.T) {
+	if runtime.GOMAXPROCS(0) < 2 {
+		defer runtime.GOMAXPROCS(runtime.GOMAXPROCS(2))
+	}
+	prev := debug.SetGCPercent(-1)
+	defer debug.SetGCPercent(prev)
+	runtime.GC()
+	origTier := Tier()
+	defer func() {
+		stackWipeSPHookEnabled.Store(false)
+		stackWipeSPHook.Store(nil)
+		_ = SetTier(origTier)
+	}()
+
+	if err := SetTier("purego"); err != nil {
+		t.Fatalf("SetTier(purego): %v", err)
+	}
+
+	checkFreshGoroutine := func(t *testing.T, name string, fn func()) {
+		t.Helper()
+		var spBefore, spAfter uintptr
+		var seenBefore, seenAfter bool
+		hook := func(isWipe bool, sp uintptr) {
+			if !isWipe {
+				if !seenBefore {
+					spBefore = sp
+					seenBefore = true
+				}
+			} else {
+				spAfter = sp
+				seenAfter = true
+			}
+		}
+		stackWipeSPHook.Store(&hook)
+		stackWipeSPHookEnabled.Store(true)
+		var ready, release atomic.Bool
+		var ms runtime.MemStats
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+			ready.Store(true)
+			for !release.Load() {
+				_ = syncPreemptSafePoint(1)
+			}
+			fn()
+		}()
+		for !ready.Load() {
+			runtime.Gosched()
+		}
+		runtime.ReadMemStats(&ms)
+		release.Store(true)
+		<-done
+		stackWipeSPHookEnabled.Store(false)
+		stackWipeSPHook.Store(nil)
+		if !seenBefore || !seenAfter {
+			t.Fatalf("[purego] %s: missing stackWipeSPHook observation (before=%v after=%v)", name, seenBefore, seenAfter)
+		}
+		if spBefore != spAfter {
+			t.Fatalf("[purego] %s: stack split occurred between preGrowSoftwareStack (%#x) and wipeSoftwareStack (%#x)", name, spBefore, spAfter)
+		}
+	}
+
+	checkFreshGoroutine(t, "Round", func() {
+		var blk, rk Block
+		Round(&blk, &rk)
+	})
+	checkFreshGoroutine(t, "Permute256", func() {
+		var s State256
+		Permute256(&s)
+	})
+	checkFreshGoroutine(t, "Permute512", func() {
+		var s State512
+		Permute512(&s)
+	})
+	checkFreshGoroutine(t, "Permute512x4", func() {
+		var s [4][64]byte
+		Permute512x4(&s)
+	})
+	checkFreshGoroutine(t, "DM512", func() {
+		var m [64]byte
+		_ = DM512(&m)
+	})
+	checkFreshGoroutine(t, "SoEM256", func() {
+		var k [64]byte
+		var m [32]byte
+		_ = SoEM256(&k, &m)
+	})
+	checkFreshGoroutine(t, "SoEM512x4", func() {
+		var k [4][128]byte
+		var m [4][64]byte
+		_ = SoEM512x4(&k, &m)
+	})
+	checkFreshGoroutine(t, "EM2Encrypt512x4", func() {
+		var k [4][128]byte
+		var m [4][64]byte
+		_ = EM2Encrypt512x4(&k, &m)
+	})
+	checkFreshGoroutine(t, "TEM2Encrypt512x4", func() {
+		var k [4][128]byte
+		var tw, m [4][64]byte
+		_ = TEM2Encrypt512x4(&k, &tw, &m)
+	})
+	var aesKey [16]byte
+	var aesRK [11][16]byte
+	checkFreshGoroutine(t, "ExpandKey128", func() {
+		ExpandKey128(&aesKey, &aesRK)
+	})
+	checkFreshGoroutine(t, "AES128Encrypt4Blocks", func() {
+		var dst, src [64]byte
+		AES128Encrypt4Blocks(&aesRK, &dst, &src)
+	})
+	checkFreshGoroutine(t, "AES128CTRXOR", func() {
+		var dst, src [96]byte
+		var iv [16]byte
+		AES128CTRXOR(&aesRK, dst[:], src[:], &iv, 0)
+	})
+	checkFreshGoroutine(t, "rijndael256ExpandKeyDec", func() {
+		var key [32]byte
+		var drk [15][32]byte
+		rijndael256ExpandKeyDec(&key, &drk)
+	})
+	checkFreshGoroutine(t, "rijndael256Encrypt4BlocksSoftware", func() {
+		var rk [15][32]byte
+		var dst, src [4][32]byte
+		rijndael256Encrypt4BlocksSoftware(&rk, &dst, &src)
+	})
+	checkFreshGoroutine(t, "vistrutah512Encrypt4Blocks512Soft", func() {
+		var dst, src [4][64]byte
+		var key [64]byte
+		vistrutah512Encrypt4Blocks512Soft(&dst, &src, &key, 10)
+	})
+	checkFreshGoroutine(t, "AsuraEncryptx4OTF", func() {
+		var dst, src [4][32]byte
+		var key [32]byte
+		var tw [4][16]byte
+		AsuraEncryptx4OTF(&dst, &src, &key, &tw)
+	})
+	checkFreshGoroutine(t, "AsuraDecryptx4OTF", func() {
+		var dst, src [4][32]byte
+		var key [32]byte
+		var tw [4][16]byte
+		AsuraDecryptx4OTF(&dst, &src, &key, &tw)
+	})
 }

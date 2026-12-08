@@ -4,6 +4,8 @@ import (
 	"encoding/binary"
 	"math/bits"
 	"runtime"
+	"sync/atomic"
+	"unsafe"
 )
 
 // bsState holds up to four 128-bit AES blocks (64 bytes) in 64-bit bitsliced form.
@@ -621,11 +623,45 @@ func getBSRC(rcs *[15][16]byte) *[15]bsState {
 	return &custom
 }
 
+const (
+	softwareStackPreGrowWords = 1024 // 8 KiB touch: pre-grows fresh goroutine stack to 16 KiB upfront
+	softwareStackWipeWords    = 128  // 1 KiB scrub: covers pure-Go software kernel frames
+)
+
+// stackWipeSPHook is enabled only during TestFreshGoroutineStackNoSplitDuringWipe
+// to verify that preGrowSoftwareStack and wipeSoftwareStack execute at identical
+// stack addresses without triggering runtime.morestack mid-wipe.
+var (
+	stackWipeSPHookEnabled atomic.Bool
+	stackWipeSPHook        atomic.Pointer[func(isWipe bool, sp uintptr)]
+)
+
+//go:noinline
+func fireStackWipeSPHook(isWipe bool, topWord *uint64) {
+	if h := stackWipeSPHook.Load(); h != nil {
+		(*h)(isWipe, uintptr(unsafe.Pointer(topWord)))
+	}
+}
+
+//go:noinline
+func preGrowSoftwareStack() {
+	var frame [softwareStackPreGrowWords]uint64
+	frame[0] = 0
+	frame[len(frame)-1] = 0
+	runtime.KeepAlive(&frame)
+	if stackWipeSPHookEnabled.Load() {
+		fireStackWipeSPHook(false, &frame[len(frame)-1])
+	}
+}
+
 //go:noinline
 func wipeSoftwareStack() {
-	var frame [128]uint64
+	var frame [softwareStackWipeWords]uint64
 	clear(frame[:])
 	runtime.KeepAlive(&frame)
+	if stackWipeSPHookEnabled.Load() {
+		fireStackWipeSPHook(true, &frame[len(frame)-1])
+	}
 }
 
 //go:noinline
@@ -639,6 +675,7 @@ func roundNoKeyBody(block *Block) {
 }
 
 func roundNoKey(block *Block) {
+	preGrowSoftwareStack()
 	roundNoKeyBody(block)
 	wipeSoftwareStack()
 	clobberScratchGPRs()
@@ -655,6 +692,7 @@ func finalRoundNoKeyBody(block *Block) {
 }
 
 func finalRoundNoKey(block *Block) {
+	preGrowSoftwareStack()
 	finalRoundNoKeyBody(block)
 	wipeSoftwareStack()
 	clobberScratchGPRs()
@@ -873,6 +911,7 @@ func areion256PermuteSoftwareRCBody(state *State256, rcs *[15][16]byte) {
 
 // areion256PermuteSoftwareRC runs 10 rounds of Areion-256 with the specified round constants.
 func areion256PermuteSoftwareRC(state *State256, rcs *[15][16]byte) {
+	preGrowSoftwareStack()
 	areion256PermuteSoftwareRCBody(state, rcs)
 	wipeSoftwareStack()
 	clobberScratchGPRs()
@@ -894,6 +933,7 @@ func areion256InversePermuteSoftwareRCBody(state *State256, rcs *[15][16]byte) {
 
 // areion256InversePermuteSoftwareRC runs 10 inverse rounds of Areion-256 with the specified round constants.
 func areion256InversePermuteSoftwareRC(state *State256, rcs *[15][16]byte) {
+	preGrowSoftwareStack()
 	areion256InversePermuteSoftwareRCBody(state, rcs)
 	wipeSoftwareStack()
 	clobberScratchGPRs()
@@ -923,6 +963,7 @@ func areion512PermuteSoftwareRCBody(state *State512, rcs *[15][16]byte) {
 
 // areion512PermuteSoftwareRC runs 15 rounds of Areion-512 with the specified round constants.
 func areion512PermuteSoftwareRC(state *State512, rcs *[15][16]byte) {
+	preGrowSoftwareStack()
 	areion512PermuteSoftwareRCBody(state, rcs)
 	wipeSoftwareStack()
 	clobberScratchGPRs()
@@ -952,6 +993,7 @@ func areion512InversePermuteSoftwareRCBody(state *State512, rcs *[15][16]byte) {
 
 // areion512InversePermuteSoftwareRC runs 15 inverse rounds of Areion-512 with the specified round constants.
 func areion512InversePermuteSoftwareRC(state *State512, rcs *[15][16]byte) {
+	preGrowSoftwareStack()
 	areion512InversePermuteSoftwareRCBody(state, rcs)
 	wipeSoftwareStack()
 	clobberScratchGPRs()
@@ -1030,24 +1072,28 @@ func areion512InversePermutex4BS(states *[4][64]byte, rcs *[15]bsState) {
 }
 
 func areion256Permutex4SoftwareRC(states *[4][32]byte, rcs *[15][16]byte) {
+	preGrowSoftwareStack()
 	areion256Permutex4BS(states, getBSRC(rcs))
 	wipeSoftwareStack()
 	clobberScratchGPRs()
 }
 
 func areion256InversePermutex4SoftwareRC(states *[4][32]byte, rcs *[15][16]byte) {
+	preGrowSoftwareStack()
 	areion256InversePermutex4BS(states, getBSRC(rcs))
 	wipeSoftwareStack()
 	clobberScratchGPRs()
 }
 
 func areion512Permutex4SoftwareRC(states *[4][64]byte, rcs *[15][16]byte) {
+	preGrowSoftwareStack()
 	areion512Permutex4BS(states, getBSRC(rcs))
 	wipeSoftwareStack()
 	clobberScratchGPRs()
 }
 
 func areion512InversePermutex4SoftwareRC(states *[4][64]byte, rcs *[15][16]byte) {
+	preGrowSoftwareStack()
 	areion512InversePermutex4BS(states, getBSRC(rcs))
 	wipeSoftwareStack()
 	clobberScratchGPRs()
@@ -1075,6 +1121,7 @@ func dm256SoftwareBody(out, m *[32]byte) {
 }
 
 func dm256Software(out, m *[32]byte) {
+	preGrowSoftwareStack()
 	dm256SoftwareBody(out, m)
 	wipeSoftwareStack()
 	clobberScratchGPRs()
@@ -1110,6 +1157,7 @@ func dm512SoftwareBody(out *[32]byte, m *[64]byte) {
 }
 
 func dm512Software(out *[32]byte, m *[64]byte) {
+	preGrowSoftwareStack()
 	dm512SoftwareBody(out, m)
 	wipeSoftwareStack()
 	clobberScratchGPRs()
@@ -1151,6 +1199,7 @@ func soem256SoftwareBody(out *[32]byte, key *[64]byte, input *[32]byte) {
 // soem256Software evaluates SoEM22 in constant-time bitsliced pure Go software,
 // running P1 and P2 simultaneously in lanes 0 and 1.
 func soem256Software(key *[64]byte, input *[32]byte) (out [32]byte) {
+	preGrowSoftwareStack()
 	soem256SoftwareBody(&out, key, input)
 	wipeSoftwareStack()
 	clobberScratchGPRs()
@@ -1201,6 +1250,7 @@ func soem512SoftwareBody(out *[64]byte, key *[128]byte, input *[64]byte) {
 // soem512Software evaluates SoEM22 in constant-time bitsliced pure Go software,
 // running P1 and P2 simultaneously in lanes 0 and 1.
 func soem512Software(key *[128]byte, input *[64]byte) (out [64]byte) {
+	preGrowSoftwareStack()
 	soem512SoftwareBody(&out, key, input)
 	wipeSoftwareStack()
 	clobberScratchGPRs()
@@ -1237,6 +1287,7 @@ func soem256x4SoftwareBody(out *[4][32]byte, keys *[4][64]byte, inputs *[4][32]b
 }
 
 func soem256x4Software(keys *[4][64]byte, inputs *[4][32]byte) (out [4][32]byte) {
+	preGrowSoftwareStack()
 	soem256x4SoftwareBody(&out, keys, inputs)
 	wipeSoftwareStack()
 	clobberScratchGPRs()
@@ -1273,6 +1324,7 @@ func soem512x4SoftwareBody(out *[4][64]byte, keys *[4][128]byte, inputs *[4][64]
 }
 
 func soem512x4Software(keys *[4][128]byte, inputs *[4][64]byte) (out [4][64]byte) {
+	preGrowSoftwareStack()
 	soem512x4SoftwareBody(&out, keys, inputs)
 	wipeSoftwareStack()
 	clobberScratchGPRs()
@@ -1344,6 +1396,7 @@ func expandKey128SoftwareBody(key *[16]byte, rk *[11][16]byte) {
 }
 
 func expandKey128Software(key *[16]byte, rk *[11][16]byte) {
+	preGrowSoftwareStack()
 	expandKey128SoftwareBody(key, rk)
 	wipeSoftwareStack()
 	clobberScratchGPRs()
@@ -1364,6 +1417,7 @@ func aesRound4SoftwareBody(blocks, roundKeys *Block4) {
 }
 
 func aesRound4Software(blocks, roundKeys *Block4) {
+	preGrowSoftwareStack()
 	aesRound4SoftwareBody(blocks, roundKeys)
 	wipeSoftwareStack()
 	clobberScratchGPRs()
@@ -1384,6 +1438,7 @@ func aesFinalRound4SoftwareBody(blocks, roundKeys *Block4) {
 }
 
 func aesFinalRound4Software(blocks, roundKeys *Block4) {
+	preGrowSoftwareStack()
 	aesFinalRound4SoftwareBody(blocks, roundKeys)
 	wipeSoftwareStack()
 	clobberScratchGPRs()
@@ -1433,6 +1488,7 @@ func aes128EncryptBlockSoftwareBody(rk *[11][16]byte, dst, src *[16]byte) {
 }
 
 func aes128EncryptBlockSoftware(rk *[11][16]byte, dst, src *[16]byte) {
+	preGrowSoftwareStack()
 	aes128EncryptBlockSoftwareBody(rk, dst, src)
 	wipeSoftwareStack()
 	clobberScratchGPRs()
@@ -1484,6 +1540,7 @@ func aes128Encrypt4BlocksSoftwareBody(rk *[11][16]byte, dst, src *[64]byte) {
 }
 
 func aes128Encrypt4BlocksSoftware(rk *[11][16]byte, dst, src *[64]byte) {
+	preGrowSoftwareStack()
 	aes128Encrypt4BlocksSoftwareBody(rk, dst, src)
 	wipeSoftwareStack()
 	clobberScratchGPRs()
@@ -1563,7 +1620,14 @@ func aes128CTRXORBody(rk *[11][16]byte, dst, src []byte, iv *[16]byte, blockOffs
 }
 
 func aes128CTRXORSoftware(rk *[11][16]byte, dst, src []byte, iv *[16]byte, blockOffset uint64) {
+	pure := TierCode() == TierPureGo
+	if pure {
+		preGrowSoftwareStack()
+	}
 	aes128CTRXORBody(rk, dst, src, iv, blockOffset)
+	if pure {
+		wipeSoftwareStack()
+	}
 	clobberScratchGPRs()
 }
 
@@ -1593,6 +1657,7 @@ func emEncrypt256SoftwareBody(out, m *[32]byte, k *[64]byte) {
 }
 
 func emEncrypt256Software(out, m *[32]byte, k *[64]byte) {
+	preGrowSoftwareStack()
 	emEncrypt256SoftwareBody(out, m, k)
 	wipeSoftwareStack()
 	clobberScratchGPRs()
@@ -1624,6 +1689,7 @@ func emDecrypt256SoftwareBody(out, c *[32]byte, k *[64]byte) {
 }
 
 func emDecrypt256Software(out, c *[32]byte, k *[64]byte) {
+	preGrowSoftwareStack()
 	emDecrypt256SoftwareBody(out, c, k)
 	wipeSoftwareStack()
 	clobberScratchGPRs()
@@ -1663,6 +1729,7 @@ func emEncrypt512SoftwareBody(out, m *[64]byte, k *[128]byte) {
 }
 
 func emEncrypt512Software(out, m *[64]byte, k *[128]byte) {
+	preGrowSoftwareStack()
 	emEncrypt512SoftwareBody(out, m, k)
 	wipeSoftwareStack()
 	clobberScratchGPRs()
@@ -1702,6 +1769,7 @@ func emDecrypt512SoftwareBody(out, c *[64]byte, k *[128]byte) {
 }
 
 func emDecrypt512Software(out, c *[64]byte, k *[128]byte) {
+	preGrowSoftwareStack()
 	emDecrypt512SoftwareBody(out, c, k)
 	wipeSoftwareStack()
 	clobberScratchGPRs()
@@ -1728,6 +1796,7 @@ func emEncrypt256x4SoftwareBody(out, msgs *[4][32]byte, keys *[4][64]byte) {
 }
 
 func emEncrypt256x4Software(out, msgs *[4][32]byte, keys *[4][64]byte) {
+	preGrowSoftwareStack()
 	emEncrypt256x4SoftwareBody(out, msgs, keys)
 	wipeSoftwareStack()
 	clobberScratchGPRs()
@@ -1754,6 +1823,7 @@ func emDecrypt256x4SoftwareBody(out, ct *[4][32]byte, keys *[4][64]byte) {
 }
 
 func emDecrypt256x4Software(out, ct *[4][32]byte, keys *[4][64]byte) {
+	preGrowSoftwareStack()
 	emDecrypt256x4SoftwareBody(out, ct, keys)
 	wipeSoftwareStack()
 	clobberScratchGPRs()
@@ -1780,6 +1850,7 @@ func emEncrypt512x4SoftwareBody(out, msgs *[4][64]byte, keys *[4][128]byte) {
 }
 
 func emEncrypt512x4Software(out, msgs *[4][64]byte, keys *[4][128]byte) {
+	preGrowSoftwareStack()
 	emEncrypt512x4SoftwareBody(out, msgs, keys)
 	wipeSoftwareStack()
 	clobberScratchGPRs()
@@ -1806,6 +1877,7 @@ func emDecrypt512x4SoftwareBody(out, ct *[4][64]byte, keys *[4][128]byte) {
 }
 
 func emDecrypt512x4Software(out, ct *[4][64]byte, keys *[4][128]byte) {
+	preGrowSoftwareStack()
 	emDecrypt512x4SoftwareBody(out, ct, keys)
 	wipeSoftwareStack()
 	clobberScratchGPRs()
@@ -1848,6 +1920,7 @@ func em2Encrypt256SoftwareBody(out, m *[32]byte, k *[64]byte) {
 }
 
 func em2Encrypt256Software(out, m *[32]byte, k *[64]byte) {
+	preGrowSoftwareStack()
 	em2Encrypt256SoftwareBody(out, m, k)
 	wipeSoftwareStack()
 	clobberScratchGPRs()
@@ -1890,6 +1963,7 @@ func em2Decrypt256SoftwareBody(out, c *[32]byte, k *[64]byte) {
 }
 
 func em2Decrypt256Software(out, c *[32]byte, k *[64]byte) {
+	preGrowSoftwareStack()
 	em2Decrypt256SoftwareBody(out, c, k)
 	wipeSoftwareStack()
 	clobberScratchGPRs()
@@ -1944,6 +2018,7 @@ func em2Encrypt512SoftwareBody(out, m *[64]byte, k *[128]byte) {
 }
 
 func em2Encrypt512Software(out, m *[64]byte, k *[128]byte) {
+	preGrowSoftwareStack()
 	em2Encrypt512SoftwareBody(out, m, k)
 	wipeSoftwareStack()
 	clobberScratchGPRs()
@@ -1998,6 +2073,7 @@ func em2Decrypt512SoftwareBody(out, c *[64]byte, k *[128]byte) {
 }
 
 func em2Decrypt512Software(out, c *[64]byte, k *[128]byte) {
+	preGrowSoftwareStack()
 	em2Decrypt512SoftwareBody(out, c, k)
 	wipeSoftwareStack()
 	clobberScratchGPRs()
@@ -2033,6 +2109,7 @@ func em2Encrypt256x4SoftwareBody(out, msgs *[4][32]byte, keys *[4][64]byte) {
 }
 
 func em2Encrypt256x4Software(out, msgs *[4][32]byte, keys *[4][64]byte) {
+	preGrowSoftwareStack()
 	em2Encrypt256x4SoftwareBody(out, msgs, keys)
 	wipeSoftwareStack()
 	clobberScratchGPRs()
@@ -2068,6 +2145,7 @@ func em2Decrypt256x4SoftwareBody(out, ct *[4][32]byte, keys *[4][64]byte) {
 }
 
 func em2Decrypt256x4Software(out, ct *[4][32]byte, keys *[4][64]byte) {
+	preGrowSoftwareStack()
 	em2Decrypt256x4SoftwareBody(out, ct, keys)
 	wipeSoftwareStack()
 	clobberScratchGPRs()
@@ -2103,6 +2181,7 @@ func em2Encrypt512x4SoftwareBody(out, msgs *[4][64]byte, keys *[4][128]byte) {
 }
 
 func em2Encrypt512x4Software(out, msgs *[4][64]byte, keys *[4][128]byte) {
+	preGrowSoftwareStack()
 	em2Encrypt512x4SoftwareBody(out, msgs, keys)
 	wipeSoftwareStack()
 	clobberScratchGPRs()
@@ -2138,6 +2217,7 @@ func em2Decrypt512x4SoftwareBody(out, ct *[4][64]byte, keys *[4][128]byte) {
 }
 
 func em2Decrypt512x4Software(out, ct *[4][64]byte, keys *[4][128]byte) {
+	preGrowSoftwareStack()
 	em2Decrypt512x4SoftwareBody(out, ct, keys)
 	wipeSoftwareStack()
 	clobberScratchGPRs()
@@ -2181,6 +2261,7 @@ func temEncrypt256SoftwareBody(out, m *[32]byte, k *[64]byte, t *[32]byte) {
 }
 
 func temEncrypt256Software(out, m *[32]byte, k *[64]byte, t *[32]byte) {
+	preGrowSoftwareStack()
 	temEncrypt256SoftwareBody(out, m, k, t)
 	wipeSoftwareStack()
 	clobberScratchGPRs()
@@ -2224,6 +2305,7 @@ func temDecrypt256SoftwareBody(out, c *[32]byte, k *[64]byte, t *[32]byte) {
 }
 
 func temDecrypt256Software(out, c *[32]byte, k *[64]byte, t *[32]byte) {
+	preGrowSoftwareStack()
 	temDecrypt256SoftwareBody(out, c, k, t)
 	wipeSoftwareStack()
 	clobberScratchGPRs()
@@ -2279,6 +2361,7 @@ func temEncrypt512SoftwareBody(out, m *[64]byte, k *[128]byte, t *[64]byte) {
 }
 
 func temEncrypt512Software(out, m *[64]byte, k *[128]byte, t *[64]byte) {
+	preGrowSoftwareStack()
 	temEncrypt512SoftwareBody(out, m, k, t)
 	wipeSoftwareStack()
 	clobberScratchGPRs()
@@ -2334,6 +2417,7 @@ func temDecrypt512SoftwareBody(out, c *[64]byte, k *[128]byte, t *[64]byte) {
 }
 
 func temDecrypt512Software(out, c *[64]byte, k *[128]byte, t *[64]byte) {
+	preGrowSoftwareStack()
 	temDecrypt512SoftwareBody(out, c, k, t)
 	wipeSoftwareStack()
 	clobberScratchGPRs()
@@ -2370,6 +2454,7 @@ func temEncrypt256x4SoftwareBody(out, msgs *[4][32]byte, keys *[4][64]byte, twea
 }
 
 func temEncrypt256x4Software(out, msgs *[4][32]byte, keys *[4][64]byte, tweaks *[4][32]byte) {
+	preGrowSoftwareStack()
 	temEncrypt256x4SoftwareBody(out, msgs, keys, tweaks)
 	wipeSoftwareStack()
 	clobberScratchGPRs()
@@ -2406,6 +2491,7 @@ func temDecrypt256x4SoftwareBody(out, ct *[4][32]byte, keys *[4][64]byte, tweaks
 }
 
 func temDecrypt256x4Software(out, ct *[4][32]byte, keys *[4][64]byte, tweaks *[4][32]byte) {
+	preGrowSoftwareStack()
 	temDecrypt256x4SoftwareBody(out, ct, keys, tweaks)
 	wipeSoftwareStack()
 	clobberScratchGPRs()
@@ -2442,6 +2528,7 @@ func temEncrypt512x4SoftwareBody(out, msgs *[4][64]byte, keys *[4][128]byte, twe
 }
 
 func temEncrypt512x4Software(out, msgs *[4][64]byte, keys *[4][128]byte, tweaks *[4][64]byte) {
+	preGrowSoftwareStack()
 	temEncrypt512x4SoftwareBody(out, msgs, keys, tweaks)
 	wipeSoftwareStack()
 	clobberScratchGPRs()
@@ -2478,6 +2565,7 @@ func temDecrypt512x4SoftwareBody(out, ct *[4][64]byte, keys *[4][128]byte, tweak
 }
 
 func temDecrypt512x4Software(out, ct *[4][64]byte, keys *[4][128]byte, tweaks *[4][64]byte) {
+	preGrowSoftwareStack()
 	temDecrypt512x4SoftwareBody(out, ct, keys, tweaks)
 	wipeSoftwareStack()
 	clobberScratchGPRs()
@@ -2539,6 +2627,7 @@ func tem2Encrypt256SoftwareBody(out, m *[32]byte, k *[64]byte, t *[32]byte) {
 }
 
 func tem2Encrypt256Software(out, m *[32]byte, k *[64]byte, t *[32]byte) {
+	preGrowSoftwareStack()
 	tem2Encrypt256SoftwareBody(out, m, k, t)
 	wipeSoftwareStack()
 	clobberScratchGPRs()
@@ -2598,6 +2687,7 @@ func tem2Decrypt256SoftwareBody(out, c *[32]byte, k *[64]byte, t *[32]byte) {
 }
 
 func tem2Decrypt256Software(out, c *[32]byte, k *[64]byte, t *[32]byte) {
+	preGrowSoftwareStack()
 	tem2Decrypt256SoftwareBody(out, c, k, t)
 	wipeSoftwareStack()
 	clobberScratchGPRs()
@@ -2675,6 +2765,7 @@ func tem2Encrypt512SoftwareBody(out, m *[64]byte, k *[128]byte, t *[64]byte) {
 }
 
 func tem2Encrypt512Software(out, m *[64]byte, k *[128]byte, t *[64]byte) {
+	preGrowSoftwareStack()
 	tem2Encrypt512SoftwareBody(out, m, k, t)
 	wipeSoftwareStack()
 	clobberScratchGPRs()
@@ -2750,6 +2841,7 @@ func tem2Decrypt512SoftwareBody(out, c *[64]byte, k *[128]byte, t *[64]byte) {
 }
 
 func tem2Decrypt512Software(out, c *[64]byte, k *[128]byte, t *[64]byte) {
+	preGrowSoftwareStack()
 	tem2Decrypt512SoftwareBody(out, c, k, t)
 	wipeSoftwareStack()
 	clobberScratchGPRs()
@@ -2803,6 +2895,7 @@ func tem2Encrypt256x4SoftwareBody(out, msgs *[4][32]byte, keys *[4][64]byte, twe
 }
 
 func tem2Encrypt256x4Software(out, msgs *[4][32]byte, keys *[4][64]byte, tweaks *[4][32]byte) {
+	preGrowSoftwareStack()
 	tem2Encrypt256x4SoftwareBody(out, msgs, keys, tweaks)
 	wipeSoftwareStack()
 	clobberScratchGPRs()
@@ -2854,6 +2947,7 @@ func tem2Decrypt256x4SoftwareBody(out, ct *[4][32]byte, keys *[4][64]byte, tweak
 }
 
 func tem2Decrypt256x4Software(out, ct *[4][32]byte, keys *[4][64]byte, tweaks *[4][32]byte) {
+	preGrowSoftwareStack()
 	tem2Decrypt256x4SoftwareBody(out, ct, keys, tweaks)
 	wipeSoftwareStack()
 	clobberScratchGPRs()
@@ -2907,6 +3001,7 @@ func tem2Encrypt512x4SoftwareBody(out, msgs *[4][64]byte, keys *[4][128]byte, tw
 }
 
 func tem2Encrypt512x4Software(out, msgs *[4][64]byte, keys *[4][128]byte, tweaks *[4][64]byte) {
+	preGrowSoftwareStack()
 	tem2Encrypt512x4SoftwareBody(out, msgs, keys, tweaks)
 	wipeSoftwareStack()
 	clobberScratchGPRs()
@@ -2958,6 +3053,7 @@ func tem2Decrypt512x4SoftwareBody(out, ct *[4][64]byte, keys *[4][128]byte, twea
 }
 
 func tem2Decrypt512x4Software(out, ct *[4][64]byte, keys *[4][128]byte, tweaks *[4][64]byte) {
+	preGrowSoftwareStack()
 	tem2Decrypt512x4SoftwareBody(out, ct, keys, tweaks)
 	wipeSoftwareStack()
 	clobberScratchGPRs()

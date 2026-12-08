@@ -91,6 +91,7 @@ func asuraExpandTweakeySoftBody(rtk *[13][32]byte, key *[32]byte, tweak *[16]byt
 }
 
 func asuraExpandTweakeySoft(rtk *[13][32]byte, key *[32]byte, tweak *[16]byte) {
+	preGrowSoftwareStack()
 	asuraExpandTweakeySoftBody(rtk, key, tweak)
 	wipeSoftwareStack()
 	clobberScratchGPRs()
@@ -135,6 +136,7 @@ func asuraEncryptBlockSoftBody(rtk *[13][32]byte, dst, src *[32]byte) {
 }
 
 func asuraEncryptBlockSoft(rtk *[13][32]byte, dst, src *[32]byte) {
+	preGrowSoftwareStack()
 	asuraEncryptBlockSoftBody(rtk, dst, src)
 	wipeSoftwareStack()
 	clobberScratchGPRs()
@@ -181,6 +183,7 @@ func asuraDecryptBlockSoftBody(rtk *[13][32]byte, dst, src *[32]byte) {
 }
 
 func asuraDecryptBlockSoft(rtk *[13][32]byte, dst, src *[32]byte) {
+	preGrowSoftwareStack()
 	asuraDecryptBlockSoftBody(rtk, dst, src)
 	wipeSoftwareStack()
 	clobberScratchGPRs()
@@ -239,6 +242,7 @@ func asuraEncrypt4BlocksSoftBody(rtk *[13][32]byte, dst, src *[4][32]byte) {
 }
 
 func asuraEncrypt4BlocksSoft(rtk *[13][32]byte, dst, src *[4][32]byte) {
+	preGrowSoftwareStack()
 	asuraEncrypt4BlocksSoftBody(rtk, dst, src)
 	wipeSoftwareStack()
 	clobberScratchGPRs()
@@ -300,6 +304,7 @@ func asuraDecrypt4BlocksSoftBody(rtk *[13][32]byte, dst, src *[4][32]byte) {
 }
 
 func asuraDecrypt4BlocksSoft(rtk *[13][32]byte, dst, src *[4][32]byte) {
+	preGrowSoftwareStack()
 	asuraDecrypt4BlocksSoftBody(rtk, dst, src)
 	wipeSoftwareStack()
 	clobberScratchGPRs()
@@ -355,6 +360,7 @@ func asuraEncryptBlockOTFSoftBody(dst, src, key *[32]byte, tweak *[16]byte) {
 }
 
 func asuraEncryptBlockOTFSoft(dst, src, key *[32]byte, tweak *[16]byte) {
+	preGrowSoftwareStack()
 	asuraEncryptBlockOTFSoftBody(dst, src, key, tweak)
 	wipeSoftwareStack()
 	clobberScratchGPRs()
@@ -419,6 +425,7 @@ func asuraDecryptBlockOTFSoftBody(dst, src, key *[32]byte, tweak *[16]byte) {
 }
 
 func asuraDecryptBlockOTFSoft(dst, src, key *[32]byte, tweak *[16]byte) {
+	preGrowSoftwareStack()
 	asuraDecryptBlockOTFSoftBody(dst, src, key, tweak)
 	wipeSoftwareStack()
 	clobberScratchGPRs()
@@ -492,6 +499,7 @@ func asuraEncrypt4BlocksOTFSoftBody(dst, src *[4][32]byte, key *[32]byte, tweaks
 }
 
 func asuraEncrypt4BlocksOTFSoft(dst, src *[4][32]byte, key *[32]byte, tweaks *[4][16]byte) {
+	preGrowSoftwareStack()
 	asuraEncrypt4BlocksOTFSoftBody(dst, src, key, tweaks)
 	wipeSoftwareStack()
 	clobberScratchGPRs()
@@ -577,6 +585,7 @@ func asuraDecrypt4BlocksOTFSoftBody(dst, src *[4][32]byte, key *[32]byte, tweaks
 }
 
 func asuraDecrypt4BlocksOTFSoft(dst, src *[4][32]byte, key *[32]byte, tweaks *[4][16]byte) {
+	preGrowSoftwareStack()
 	asuraDecrypt4BlocksOTFSoftBody(dst, src, key, tweaks)
 	wipeSoftwareStack()
 	clobberScratchGPRs()
@@ -601,6 +610,7 @@ func asuraExpandKeySoftBody(rk *[13][32]byte, key *[32]byte) {
 }
 
 func asuraExpandKeySoft(rk *[13][32]byte, key *[32]byte) {
+	preGrowSoftwareStack()
 	asuraExpandKeySoftBody(rk, key)
 	wipeSoftwareStack()
 	clobberScratchGPRs()
@@ -652,6 +662,7 @@ func asuraEncryptBlockRKSoftBody(rk *[13][32]byte, dst, src *[32]byte, tweak *[1
 }
 
 func asuraEncryptBlockRKSoft(rk *[13][32]byte, dst, src *[32]byte, tweak *[16]byte) {
+	preGrowSoftwareStack()
 	asuraEncryptBlockRKSoftBody(rk, dst, src, tweak)
 	wipeSoftwareStack()
 	clobberScratchGPRs()
@@ -706,6 +717,7 @@ func asuraDecryptBlockRKSoftBody(rk *[13][32]byte, dst, src *[32]byte, tweak *[1
 }
 
 func asuraDecryptBlockRKSoft(rk *[13][32]byte, dst, src *[32]byte, tweak *[16]byte) {
+	preGrowSoftwareStack()
 	asuraDecryptBlockRKSoftBody(rk, dst, src, tweak)
 	wipeSoftwareStack()
 	clobberScratchGPRs()
@@ -771,6 +783,7 @@ func asuraEncrypt4BlocksRKSoftBody(rk *[13][32]byte, dst, src *[4][32]byte, twea
 }
 
 func asuraEncrypt4BlocksRKSoft(rk *[13][32]byte, dst, src *[4][32]byte, tweaks *[4][16]byte) {
+	preGrowSoftwareStack()
 	asuraEncrypt4BlocksRKSoftBody(rk, dst, src, tweaks)
 	wipeSoftwareStack()
 	clobberScratchGPRs()
@@ -847,6 +860,7 @@ func asuraDecrypt4BlocksRKSoftBody(rk *[13][32]byte, dst, src *[4][32]byte, twea
 }
 
 func asuraDecrypt4BlocksRKSoft(rk *[13][32]byte, dst, src *[4][32]byte, tweaks *[4][16]byte) {
+	preGrowSoftwareStack()
 	asuraDecrypt4BlocksRKSoftBody(rk, dst, src, tweaks)
 	wipeSoftwareStack()
 	clobberScratchGPRs()
