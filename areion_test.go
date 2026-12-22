@@ -6410,3 +6410,163 @@ func BenchmarkAsuraDecryptx4RK(b *testing.B) {
 		AsuraDecryptx4RK(&rk, &dst, &src, &tweaks)
 	}
 }
+
+func TestSupplementalFourInvariantsAcrossTiers(t *testing.T) {
+	const numTrials = 16
+	eachTier(t, func(t *testing.T, tier string) {
+		var asuraKey [32]byte
+		var asuraTw [16]byte
+		fillCrossKATPattern(asuraKey[:], 0x17)
+		fillCrossKATPattern(asuraTw[:], 0x29)
+
+		var aesKey [16]byte
+		copy(aesKey[:], asuraKey[:16])
+		var rk128 [11][16]byte
+		ExpandKey128(&aesKey, &rk128)
+		defer func() {
+			clear(rk128[:])
+			runtime.KeepAlive(&rk128)
+		}()
+
+		// 1. 4-point non-affinity: f(a) ^ f(b) ^ f(c) ^ f(a ^ b ^ c) != 0
+		// across ASURA (plaintext, ciphertext, tweak) and AES128EncryptBlock.
+		for trial := 0; trial < numTrials; trial++ {
+			var a32, b32, c32, abc32, fa32, fb32, fc32, fabc32, zero32 [32]byte
+			fillCrossKATPattern(a32[:], byte(0x31+trial*5))
+			fillCrossKATPattern(b32[:], byte(0x32+trial*5))
+			fillCrossKATPattern(c32[:], byte(0x33+trial*5))
+			for i := range abc32 {
+				abc32[i] = a32[i] ^ b32[i] ^ c32[i]
+			}
+
+			AsuraEncryptOTF(&fa32, &a32, &asuraKey, &asuraTw)
+			AsuraEncryptOTF(&fb32, &b32, &asuraKey, &asuraTw)
+			AsuraEncryptOTF(&fc32, &c32, &asuraKey, &asuraTw)
+			AsuraEncryptOTF(&fabc32, &abc32, &asuraKey, &asuraTw)
+			var sum32 [32]byte
+			for i := range sum32 {
+				sum32[i] = fa32[i] ^ fb32[i] ^ fc32[i] ^ fabc32[i]
+			}
+			if sum32 == zero32 {
+				t.Fatalf("[tier=%s] AsuraEncryptOTF plaintext non-affinity failed at trial %d", tier, trial)
+			}
+
+			AsuraDecryptOTF(&fa32, &a32, &asuraKey, &asuraTw)
+			AsuraDecryptOTF(&fb32, &b32, &asuraKey, &asuraTw)
+			AsuraDecryptOTF(&fc32, &c32, &asuraKey, &asuraTw)
+			AsuraDecryptOTF(&fabc32, &abc32, &asuraKey, &asuraTw)
+			for i := range sum32 {
+				sum32[i] = fa32[i] ^ fb32[i] ^ fc32[i] ^ fabc32[i]
+			}
+			if sum32 == zero32 {
+				t.Fatalf("[tier=%s] AsuraDecryptOTF ciphertext non-affinity failed at trial %d", tier, trial)
+			}
+
+			var twA, twB, twC, twABC [16]byte
+			fillCrossKATPattern(twA[:], byte(0x61+trial*3))
+			fillCrossKATPattern(twB[:], byte(0x62+trial*3))
+			fillCrossKATPattern(twC[:], byte(0x63+trial*3))
+			for i := range twABC {
+				twABC[i] = twA[i] ^ twB[i] ^ twC[i]
+			}
+			AsuraEncryptOTF(&fa32, &a32, &asuraKey, &twA)
+			AsuraEncryptOTF(&fb32, &a32, &asuraKey, &twB)
+			AsuraEncryptOTF(&fc32, &a32, &asuraKey, &twC)
+			AsuraEncryptOTF(&fabc32, &a32, &asuraKey, &twABC)
+			for i := range sum32 {
+				sum32[i] = fa32[i] ^ fb32[i] ^ fc32[i] ^ fabc32[i]
+			}
+			if sum32 == zero32 {
+				t.Fatalf("[tier=%s] AsuraEncryptOTF tweak non-affinity failed at trial %d", tier, trial)
+			}
+
+			var a16, b16, c16, abc16, ea16, eb16, ec16, eabc16, sum16, zero16 [16]byte
+			copy(a16[:], a32[:16])
+			copy(b16[:], b32[:16])
+			copy(c16[:], c32[:16])
+			for i := range abc16 {
+				abc16[i] = a16[i] ^ b16[i] ^ c16[i]
+			}
+			AES128EncryptBlock(&rk128, &ea16, &a16)
+			AES128EncryptBlock(&rk128, &eb16, &b16)
+			AES128EncryptBlock(&rk128, &ec16, &c16)
+			AES128EncryptBlock(&rk128, &eabc16, &abc16)
+			for i := range sum16 {
+				sum16[i] = ea16[i] ^ eb16[i] ^ ec16[i] ^ eabc16[i]
+			}
+			if sum16 == zero16 {
+				t.Fatalf("[tier=%s] AES128EncryptBlock non-affinity failed at trial %d", tier, trial)
+			}
+		}
+
+		// 2. Half-block swap non-collision: F(L || R) != F(R || L)
+		var in32, swap32, out32A, out32B [32]byte
+		var k64 [64]byte
+		fillCrossKATPattern(in32[:], 0x73)
+		fillCrossKATPattern(k64[:], 0x91)
+		copy(swap32[:16], in32[16:32])
+		copy(swap32[16:32], in32[:16])
+		if DM256(&in32) == DM256(&swap32) {
+			t.Fatalf("[tier=%s] DM256 half-block swap collision", tier)
+		}
+		if SoEM256(&k64, &in32) == SoEM256(&k64, &swap32) {
+			t.Fatalf("[tier=%s] SoEM256 half-block swap collision", tier)
+		}
+		AsuraEncryptOTF(&out32A, &in32, &asuraKey, &asuraTw)
+		AsuraEncryptOTF(&out32B, &swap32, &asuraKey, &asuraTw)
+		if out32A == out32B {
+			t.Fatalf("[tier=%s] AsuraEncryptOTF block half-swap collision", tier)
+		}
+		var twSwap [16]byte
+		copy(twSwap[:8], asuraTw[8:16])
+		copy(twSwap[8:16], asuraTw[:8])
+		AsuraEncryptOTF(&out32B, &in32, &asuraKey, &twSwap)
+		if out32A == out32B {
+			t.Fatalf("[tier=%s] AsuraEncryptOTF tweak half-swap collision", tier)
+		}
+
+		var in64, swap64 [64]byte
+		var k128 [128]byte
+		fillCrossKATPattern(in64[:], 0x85)
+		fillCrossKATPattern(k128[:], 0xa7)
+		copy(swap64[:32], in64[32:64])
+		copy(swap64[32:64], in64[:32])
+		if DM512(&in64) == DM512(&swap64) {
+			t.Fatalf("[tier=%s] DM512 half-block swap collision", tier)
+		}
+		if SoEM512(&k128, &in64) == SoEM512(&k128, &swap64) {
+			t.Fatalf("[tier=%s] SoEM512 half-block swap collision", tier)
+		}
+
+		// 3. One-block zero-subkey key-recovery negative control on SoEM256 and SoEM512
+		tag256 := SoEM256(&k64, &in32)
+		p2m256 := in32
+		Permute256P2(&p2m256)
+		var cand256 [32]byte
+		for i := range cand256 {
+			cand256[i] = tag256[i] ^ p2m256[i]
+		}
+		InversePermute256(&cand256)
+		for i := range cand256 {
+			cand256[i] ^= in32[i]
+		}
+		if bytes.Equal(cand256[:], k64[:32]) {
+			t.Fatalf("[tier=%s] SoEM256 1-block zero-subkey key recovery succeeded", tier)
+		}
+
+		tag512 := SoEM512(&k128, &in64)
+		p2m512 := in64
+		Permute512P2(&p2m512)
+		var cand512 [64]byte
+		for i := range cand512 {
+			cand512[i] = tag512[i] ^ p2m512[i]
+		}
+		InversePermute512(&cand512)
+		for i := range cand512 {
+			cand512[i] ^= in64[i]
+		}
+		if bytes.Equal(cand512[:], k128[:64]) {
+			t.Fatalf("[tier=%s] SoEM512 1-block zero-subkey key recovery succeeded", tier)
+		}
+	})
+}

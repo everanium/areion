@@ -625,7 +625,7 @@ func getBSRC(rcs *[15][16]byte) *[15]bsState {
 
 const (
 	softwareStackPreGrowWords = 1024 // 8 KiB touch: pre-grows fresh goroutine stack to 16 KiB upfront
-	softwareStackWipeWords    = 128  // 1 KiB scrub: covers pure-Go software kernel frames
+	softwareStackWipeWords    = 512  // 4 KiB scrub: covers pure-Go software kernel frames
 )
 
 // stackWipeSPHook is enabled only during TestFreshGoroutineStackNoSplitDuringWipe
@@ -646,7 +646,9 @@ func fireStackWipeSPHook(isWipe bool, topWord *uint64) {
 //go:noinline
 func preGrowSoftwareStack() {
 	var frame [softwareStackPreGrowWords]uint64
-	frame[0] = 0
+	for i := 0; i < 1; i++ {
+		frame[i] = 0
+	}
 	frame[len(frame)-1] = 0
 	runtime.KeepAlive(&frame)
 	if stackWipeSPHookEnabled.Load() {
@@ -657,7 +659,10 @@ func preGrowSoftwareStack() {
 //go:noinline
 func wipeSoftwareStack() {
 	var frame [softwareStackWipeWords]uint64
-	clear(frame[:])
+	for i := 0; i < len(frame); i++ {
+		frame[i] = 0
+	}
+	frame[len(frame)-1] = 0
 	runtime.KeepAlive(&frame)
 	if stackWipeSPHookEnabled.Load() {
 		fireStackWipeSPHook(true, &frame[len(frame)-1])
@@ -1555,6 +1560,11 @@ func addCounterBE128(dst *[16]byte, iv *[16]byte, offset uint64) {
 	binary.BigEndian.PutUint64(dst[8:16], lo)
 }
 
+func xorBlocks16(dst, a, b *[16]byte) {
+	binary.LittleEndian.PutUint64(dst[0:8], binary.LittleEndian.Uint64(a[0:8])^binary.LittleEndian.Uint64(b[0:8]))
+	binary.LittleEndian.PutUint64(dst[8:16], binary.LittleEndian.Uint64(a[8:16])^binary.LittleEndian.Uint64(b[8:16]))
+}
+
 //go:noinline
 func aes128CTRXORBody(rk *[11][16]byte, dst, src []byte, iv *[16]byte, blockOffset uint64) {
 	if len(src) >= 64 {
@@ -1566,28 +1576,17 @@ func aes128CTRXORBody(rk *[11][16]byte, dst, src []byte, iv *[16]byte, blockOffs
 			addCounterBE128((*Block)(ctrs4[48:64]), iv, blockOffset+3)
 			aes128Encrypt4Blocks(rk, &ks4, &ctrs4)
 			_, _ = src[63], dst[63]
-			s0 := binary.LittleEndian.Uint64(src[0:8]) ^ binary.LittleEndian.Uint64(ks4[0:8])
-			s1 := binary.LittleEndian.Uint64(src[8:16]) ^ binary.LittleEndian.Uint64(ks4[8:16])
-			s2 := binary.LittleEndian.Uint64(src[16:24]) ^ binary.LittleEndian.Uint64(ks4[16:24])
-			s3 := binary.LittleEndian.Uint64(src[24:32]) ^ binary.LittleEndian.Uint64(ks4[24:32])
-			s4 := binary.LittleEndian.Uint64(src[32:40]) ^ binary.LittleEndian.Uint64(ks4[32:40])
-			s5 := binary.LittleEndian.Uint64(src[40:48]) ^ binary.LittleEndian.Uint64(ks4[40:48])
-			s6 := binary.LittleEndian.Uint64(src[48:56]) ^ binary.LittleEndian.Uint64(ks4[48:56])
-			s7 := binary.LittleEndian.Uint64(src[56:64]) ^ binary.LittleEndian.Uint64(ks4[56:64])
-			binary.LittleEndian.PutUint64(dst[0:8], s0)
-			binary.LittleEndian.PutUint64(dst[8:16], s1)
-			binary.LittleEndian.PutUint64(dst[16:24], s2)
-			binary.LittleEndian.PutUint64(dst[24:32], s3)
-			binary.LittleEndian.PutUint64(dst[32:40], s4)
-			binary.LittleEndian.PutUint64(dst[40:48], s5)
-			binary.LittleEndian.PutUint64(dst[48:56], s6)
-			binary.LittleEndian.PutUint64(dst[56:64], s7)
+			xorBlocks16((*[16]byte)(dst[0:16]), (*[16]byte)(src[0:16]), (*[16]byte)(ks4[0:16]))
+			xorBlocks16((*[16]byte)(dst[16:32]), (*[16]byte)(src[16:32]), (*[16]byte)(ks4[16:32]))
+			xorBlocks16((*[16]byte)(dst[32:48]), (*[16]byte)(src[32:48]), (*[16]byte)(ks4[32:48]))
+			xorBlocks16((*[16]byte)(dst[48:64]), (*[16]byte)(src[48:64]), (*[16]byte)(ks4[48:64]))
 			src = src[64:]
 			dst = dst[64:]
 			blockOffset += 4
 		}
 		clear(ctrs4[:])
 		clear(ks4[:])
+		xorBlocks16((*[16]byte)(ks4[0:16]), (*[16]byte)(ctrs4[0:16]), (*[16]byte)(ks4[0:16]))
 		runtime.KeepAlive(&ctrs4)
 		runtime.KeepAlive(&ks4)
 	}
@@ -1597,10 +1596,7 @@ func aes128CTRXORBody(rk *[11][16]byte, dst, src []byte, iv *[16]byte, blockOffs
 		for len(src) >= 16 {
 			addCounterBE128(&ctr1, iv, blockOffset)
 			aes128EncryptBlock(rk, &ks1, &ctr1)
-			v0 := binary.LittleEndian.Uint64(src[0:8]) ^ binary.LittleEndian.Uint64(ks1[0:8])
-			v1 := binary.LittleEndian.Uint64(src[8:16]) ^ binary.LittleEndian.Uint64(ks1[8:16])
-			binary.LittleEndian.PutUint64(dst[0:8], v0)
-			binary.LittleEndian.PutUint64(dst[8:16], v1)
+			xorBlocks16((*[16]byte)(dst[0:16]), (*[16]byte)(src[0:16]), &ks1)
 			src = src[16:]
 			dst = dst[16:]
 			blockOffset++
@@ -1609,11 +1605,13 @@ func aes128CTRXORBody(rk *[11][16]byte, dst, src []byte, iv *[16]byte, blockOffs
 			addCounterBE128(&ctr1, iv, blockOffset)
 			aes128EncryptBlock(rk, &ks1, &ctr1)
 			for i := range src {
-				dst[i] = src[i] ^ ks1[i]
+				ks1[i] ^= src[i]
 			}
+			copy(dst, ks1[:len(src)])
 		}
 		clear(ctr1[:])
 		clear(ks1[:])
+		xorBlocks16(&ks1, &ctr1, &ks1)
 		runtime.KeepAlive(&ctr1)
 		runtime.KeepAlive(&ks1)
 	}
