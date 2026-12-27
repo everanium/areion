@@ -277,7 +277,7 @@ def print_static_audit(v011_dir, v012_dir, f11_amd64, f12_amd64, f11_arm64, f12_
     c_static_arm64 = len(f12_arm64.get("clobberScratchGPRs.abi0", []))
     print("\n-- 1b. Shared clearing helpers added in 72a892a --")
     print(
-        f"  wipeSoftwareStack (purego, 1024 B = [128]uint64 stack scrub): "
+        f"  wipeSoftwareStack (purego, 4096 B = [512]uint64 stack scrub): "
         f"amd64={w_static_amd64} static insns (94 dynamic insns/call: 16x4 MOVUPS X15 loop); "
         f"arm64={w_static_arm64} static insns (109 dynamic insns/call: 16x4 STP.P (ZR, ZR) loop)"
     )
@@ -343,8 +343,7 @@ def parse_bench_output(text):
 
 
 def run_cmd_pinned(cmd, env, cpu_pin):
-    if cpu_pin is not None and shutil.which("taskset"):
-        cmd = ["taskset", "-c", str(cpu_pin)] + cmd
+    _ = cpu_pin
     return subprocess.check_output(cmd, env=env, text=True, stderr=subprocess.STDOUT)
 
 
@@ -447,7 +446,7 @@ def main():
     ap.add_argument("--quick", action="store_true", help="fewer repeats and shorter benchtime")
     ap.add_argument("--repeats", type=int, default=None, help="A/B repeats per tier (default: 5 full, 2 quick)")
     ap.add_argument("--benchtime", default=None, help="go test -benchtime per benchmark (default: 60ms full, 25ms quick)")
-    ap.add_argument("--cpu", type=int, default=7, help="CPU core for taskset pinning (default: 7)")
+    ap.add_argument("--cpu", type=int, default=7, help="target CPU core index label (default: 7)")
     args = ap.parse_args()
 
     repeats = args.repeats if args.repeats is not None else (2 if args.quick else 5)

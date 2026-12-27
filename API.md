@@ -27,10 +27,10 @@ Version constants, ASURA cipher size constants, fixed-size byte-array type alias
 
 | Constant | Value | Description |
 | :--- | :---: | :--- |
-| `Version` | `"0.2.4"` | Semantic version string |
+| `Version` | `"0.3.0"` | Semantic version string |
 | `VersionMajor` | `0` | Major version number |
-| `VersionMinor` | `2` | Minor version number |
-| `VersionPatch` | `4` | Patch version number |
+| `VersionMinor` | `3` | Minor version number |
+| `VersionPatch` | `0` | Patch version number |
 
 #### ASURA 256-Bit Tweakable Block Cipher Constants
 
@@ -182,7 +182,7 @@ With per-tweak masks `W1 = P1(T ⊕ K1) ⊕ K1` and `W2 = P2(T ⊕ K2) ⊕ K2`:
 
 ### 6. ASURA 256-Bit Tweakable Block Cipher (INDOCRYPT 2024)
 
-256-bit (32-byte) tweakable block cipher with a 256-bit (32-byte) key and a 128-bit (16-byte) tweak over 12 rounds (`6` double-round steps plus a final half-round; [Isobe et al., INDOCRYPT 2024, LNCS vol. 15495](https://doi.org/10.1007/978-3-031-80308-6_7)). `dst` and `src` may alias across all encryption and decryption functions.
+256-bit (32-byte) tweakable block cipher with a 256-bit (32-byte) key and a 128-bit (16-byte) tweak over 12 rounds (`6` double-round steps plus a final half-round; [Tanaka et al., INDOCRYPT 2024, LNCS vol. 15495](https://doi.org/10.1007/978-3-031-80308-6_7)). `dst` and `src` may alias across all encryption and decryption functions.
 
 #### Pre-Expanded Round-Tweakey (`rtk`) Mode
 
@@ -209,7 +209,7 @@ When the 128-bit tweak changes with every block or 4-block batch (or when keepin
 
 #### Pre-Expanded Session Key (`rk`) + On-The-Fly Tweak Mode
 
-Because the ASURA round tweakey injection `gamma` is linear in the tweak state `T^r` (`rtk[r] = (gamma_0(RC[r], K^r) ^ T^r) || (gamma_1(RC[r], K^r) ^ T^r)`), applications that hold a fixed 256-bit session key `key` while varying the 128-bit `tweak` across blocks or 4-block batches can pre-expand the key-dependent round contributions once via `AsuraExpandKey` into `rk *[13][32]byte` (`416 B` in RAM). Each `*RK` call then evolves only `tweak` (or four independent `tweaks`) via the lightweight 16-byte AES encryption round `theta` inside registers (`T^{r+1} = AESENC(T^r, 0)`) and XORs `T^r` into both 16-byte halves of `rk[r]` on the fly, avoiding the 12-round 256-bit `kappa` key schedule and `gamma` AES rounds per call. Callers should scrub `rk` via `clear(rk[:])` or `Zeroize` when finished.
+Because the ASURA round tweakey injection `gamma` is linear in the tweak state `T^r` (`rtk[r] = (gamma_0(RC[r], K^r) ^ T^r) || (gamma_1(RC[r], K^r) ^ T^r)`), applications that hold a fixed 256-bit session key `key` while varying the 128-bit `tweak` across blocks or 4-block batches can pre-expand the key-dependent round contributions once via `AsuraExpandKey` into `rk *[13][32]byte` (`416 B` in RAM). Each `*RK` call then evolves only `tweak` (or four independent `tweaks`) via the lightweight 16-byte AES encryption round `theta` inside registers (`T^(r+1) = AESENC(T^r, 0)`) and XORs `T^r` into both 16-byte halves of `rk[r]` on the fly, avoiding the 12-round 256-bit `kappa` key schedule and `gamma` AES rounds per call. Callers should scrub `rk` via `clear(rk[:])` or `Zeroize` when finished.
 
 | Function Signature | Block | Session Key (`rk`) | Tweak | Description |
 | :--- | :---: | :---: | :---: | :--- |

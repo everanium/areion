@@ -240,8 +240,8 @@ def build_cross_256_coarse(rounds, deltas):
 
 def build_cross_512_cancelled(rounds, deltas):
     """Coupled 2r-round differential model of C_r(x) = P2_r^-1(P1_r(x)) on Areion-512
-    with exact algebraic cancellation of unbranched S-box pairs (SB(a_{r-1}), SB(c2_{r-1})
-    at d=1 and SB(c2_{r-2}) at d=2)."""
+    with exact algebraic cancellation of unbranched S-box pairs (SB(a(r-1)), SB(c2(r-1))
+    at d=1 and SB(c2(r-2)) at d=2)."""
     m = Model()
     x = [m.new() for _ in range(4)]
     fwd_rec = []
@@ -362,7 +362,7 @@ def build_cross_512_cancelled(rounds, deltas):
 
 def build_cross_512_shared(rounds, deltas):
     """Coupled 2r-round differential model of C_r(x) = P2_r^-1(P1_r(x)) on Areion-512
-    where shared turnaround S-box layers (SB(a_{r-1}), SB(c2_{r-1}) at d=1 and SB(c2_{r-2})
+    where shared turnaround S-box layers (SB(a(r-1)), SB(c2(r-1)) at d=1 and SB(c2(r-2))
     at d=2) are counted once rather than cancelled algebraically."""
     m = Model()
     x = [m.new() for _ in range(4)]

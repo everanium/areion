@@ -5584,7 +5584,7 @@ func TestVistrutahKAT(t *testing.T) {
 
 		// Regression test for jedisct1/go-aes#5 (unconditional Psi on 512-bit key):
 		// Verify that pre-mutating k512[32:64] by Psi reproduces the buggy vector
-		// ecccf2d6...202f71b7, whereas our spec-exact 512-bit key entry point does NOT.
+		// ecccf2d6...202f71b7, whereas the spec-exact 512-bit key entry point does NOT.
 		var k512Mut [64]byte
 		copy(k512Mut[0:32], k512[0:32])
 		for i := 0; i < 32; i++ {

@@ -7,7 +7,7 @@ Reference:
   Atsushi Tanaka, Rentaro Shiba, Kosei Sakamoto, Mostafizar Rahman,
   Takuro Shiraya, and Takanori Isobe,
   "ASURA: An Efficient Large-State Tweakable Block Cipher for ARM Environment",
-  INDOCRYPT 2024 (LNCS 15497, pp. 209-232) / IACR ePrint 2024/1394.
+  INDOCRYPT 2024 (LNCS vol. 15495, pp. 143-164) / IACR ePrint 2024/1394.
 
 This script uses only the Python 3 standard library and verifies:
   1. Round constant alignment with Haraka v2 / Pholkos-256 and constants.go.

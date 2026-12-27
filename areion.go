@@ -576,7 +576,7 @@ func TEM2Decrypt512x4(keys *[4][128]byte, tweaks *[4][64]byte, ct *[4][64]byte) 
 
 // AsuraExpandTweakey expands a 32-byte (256-bit) key and 16-byte (128-bit) tweak into
 // 13 32-byte round tweakeys rtk[0..12] (416 bytes total) for the 12-round ASURA
-// tweakable block cipher (Isobe et al., INDOCRYPT 2024, LNCS vol. 15495).
+// tweakable block cipher (Tanaka et al., INDOCRYPT 2024, LNCS vol. 15495).
 // Callers should scrub rtk with Zeroize or clear when no longer needed.
 func AsuraExpandTweakey(rtk *[13][32]byte, key *[32]byte, tweak *[16]byte) {
 	asuraExpandTweakeyHW(rtk, key, tweak)

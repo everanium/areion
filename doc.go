@@ -3,7 +3,7 @@
 // beyond-birthday-bound Sum of Even-Mansour pseudorandom functions (SoEM256,
 // SoEM512), 1-round / 2-round Even-Mansour (EM, EM2) and Tweakable
 // Even-Mansour (TEM, TEM2) invertible wide-block ciphers, and the ASURA
-// 256-bit tweakable block cipher (Isobe et al., INDOCRYPT 2024, LNCS vol. 15495).
+// 256-bit tweakable block cipher (Tanaka et al., INDOCRYPT 2024, LNCS vol. 15495).
 //
 // All primitives execute in constant time with respect to secret inputs and
 // scrub temporary stack buffers, SIMD vector registers, and scratch

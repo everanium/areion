@@ -495,7 +495,7 @@ type crossStepStat struct {
 	maxChiNonC   float64 // max chi-square over non-constant bytes
 }
 
-// runCrossTrajectory analyzes delta_{r,k}(x) = s_k^(1)(x) ^ s_k^(2)(x) for a given width,
+// runCrossTrajectory analyzes delta(r,k)(x) = s_k^(1)(x) ^ s_k^(2)(x) for a given width,
 // total round count r, and P2 table rc2 over nSamples random inputs x.
 func runCrossTrajectory(width, totalR int, rc2 *[15][16]byte, nSamples int) (steps []crossStepStat, involFrac float64) {
 	nb := width / 8
@@ -658,13 +658,13 @@ func runCrossTrajectory(width, totalR int, rc2 *[15][16]byte, nSamples int) (ste
 }
 
 // verifyAlgebraicCross256 checks the exact closed-form turnaround identities on Areion-256:
-//  1. At d=1 (k=r-1): delta_{r,r-1}[A] == 0 (16 zero bytes) and
-//     delta_{r,r-1}[B] == MC(SR(SB(T2_{r-1}^(1)) ^ SB(T2_{r-1}^(1) ^ Delta_{r-1}))),
-//     plus differential-pair conservation Delta A_{r-1}^(2) == Delta A_{r-1}^(1) and
-//     Delta T2_{r-1}^(2) == Delta T1_{r-1}^(1) == Delta T2_{r-1}^(1).
+//  1. At d=1 (k=r-1): delta(r,r-1)[A] == 0 (16 zero bytes) and
+//     delta(r,r-1)[B] == MC(SR(SB(T2(r-1)^(1)) ^ SB(T2(r-1)^(1) ^ Delta(r-1)))),
+//     plus differential-pair conservation Delta A(r-1)^(2) == Delta A(r-1)^(1) and
+//     Delta T2(r-1)^(2) == Delta T1(r-1)^(1) == Delta T2(r-1)^(1).
 //  2. At d=2 (k=r-2):
-//     delta_{r,r-2}[A] == A_{r-2}^(1) ^ SB^-1(SB(A_{r-2}^(1)) ^ SR^-1(delta_{r,r-1}[B])) and
-//     delta_{r,r-2}[B] == W_{r-2}^(1) ^ W_{r-2}^(2).
+//     delta(r,r-2)[A] == A(r-2)^(1) ^ SB^-1(SB(A(r-2)^(1)) ^ SR^-1(delta(r,r-1)[B])) and
+//     delta(r,r-2)[B] == W(r-2)^(1) ^ W(r-2)^(2).
 func verifyAlgebraicCross256(rc2 *[15][16]byte) {
 	rng := rand.New(rand.NewPCG(256, 1))
 	badD1, badD2, badPair := 0, 0, 0
@@ -788,14 +788,14 @@ func verifyAlgebraicCross256(rc2 *[15][16]byte) {
 }
 
 // verifyAlgebraicCross512 checks the exact closed-form identities on Areion-512:
-//  1. At d=1 (k=r-1): delta_{r,r-1}[a] == 0, delta_{r,r-1}[b] == 0,
-//     delta_{r,r-1}[d] == MC(Delta_{r-1}) (constant), and
-//     delta_{r,r-1}[c] == c_{r-1} ^ SB^-1(SB(c_{r-1}) ^ SR^-1(Delta_{r-1})).
+//  1. At d=1 (k=r-1): delta(r,r-1)[a] == 0, delta(r,r-1)[b] == 0,
+//     delta(r,r-1)[d] == MC(Delta(r-1)) (constant), and
+//     delta(r,r-1)[c] == c(r-1) ^ SB^-1(SB(c(r-1)) ^ SR^-1(Delta(r-1))).
 //  2. At d=2 (k=r-2):
-//     delta_{r,r-2}[a] == a_{r-2} ^ SB^-1(SB(a_{r-2}) ^ SR^-1(MC(Delta_{r-1}))),
-//     delta_{r,r-2}[b] == MC^2(Delta_{r-1}) (constant nonzero),
-//     delta_{r,r-2}[c] == c_{r-2} ^ SB^-1(SB(c_{r-2}) ^ SR^-1(Delta_{r-2})), and
-//     delta_{r,r-2}[d] == MC(Delta_{r-2}) ^ delta_{r,r-1}[c_{r-1}].
+//     delta(r,r-2)[a] == a(r-2) ^ SB^-1(SB(a(r-2)) ^ SR^-1(MC(Delta(r-1)))),
+//     delta(r,r-2)[b] == MC^2(Delta(r-1)) (constant nonzero),
+//     delta(r,r-2)[c] == c(r-2) ^ SB^-1(SB(c(r-2)) ^ SR^-1(Delta(r-2))), and
+//     delta(r,r-2)[d] == MC(Delta(r-2)) ^ delta(r,r-1)[c(r-1)].
 //  3. Differential-pair turnaround conservation laws across d=1, 2, 3:
 //     at d=1: Delta a^(2) == Delta a^(1), Delta b^(2) == Delta b^(1), Delta d^(2) == Delta d^(1),
 //     Delta c2^(2) == Delta c2^(1), supp(Delta c^(2)) == supp(Delta c^(1));
@@ -919,8 +919,8 @@ func verifyAlgebraicCross512(rc2 *[15][16]byte) {
 					r3 := totalR - 3
 					o3 := r3 % 4
 					ic3 := (o3 + 2) % 4
-					// At d=3, cf_{r-3}^(2) == b_{r-2}^(2) == b_{r-2}^(1) ^ MC^2(Delta_{r-1}),
-					// so c2_{r-3}^(2) = SB^-1(ISR(IMC(cf_{r-3}^(2)))) has the same byte support as c2_{r-3}^(1).
+					// At d=3, cf(r-3)^(2) == b(r-2)^(2) == b(r-2)^(1) ^ MC^2(Delta(r-1)),
+					// so c2(r-3)^(2) = SB^-1(ISR(IMC(cf(r-3)^(2)))) has the same byte support as c2(r-3)^(1).
 					sR3 := x
 					p512r(&sR3, &roundConstantsP1, r3)
 					yR3 := y
@@ -960,7 +960,7 @@ type crossAvalRow struct {
 	idBits    int     // input bits i where C_r(x) ^ C_r(x ^ e_i) == e_i identically
 	meanHW    float64 // mean wt(C_r(x) ^ C_r(x ^ e_i)) / n
 	minHW     float64 // min_i mean wt(C_r(x) ^ C_r(x ^ e_i)) / n
-	maxBias   float64 // max_{i,j} |Pr[bit_j(C_r(x) ^ C_r(x ^ e_i)) = 1] - 0.5|
+	maxBias   float64 // max over (i,j) of |Pr[bit_j(C_r(x) ^ C_r(x ^ e_i)) = 1] - 0.5|
 }
 
 func evalCross(width, rounds int, rc2 *[15][16]byte, in, out []byte) {
@@ -1309,14 +1309,14 @@ func crossMain() {
 	verifyAlgebraicCross256(sh)
 	verifyAlgebraicCross512(sh)
 
-	// 1. Step-by-step intermediate state delta trajectory delta_{r,k}(x) = s_k^(1)(x) ^ s_k^(2)(x)
+	// 1. Step-by-step intermediate state delta trajectory delta(r,k)(x) = s_k^(1)(x) ^ s_k^(2)(x)
 	// for both reduced rounds (k=0 end-to-end C_r(x) ^ x for r=1..R) and full internal trajectory (r=R, k=R-1..0).
 	fmt.Printf("\n== Track 2.1: Cross-Composition C_r(x) = P2_r^-1(P1_r(x)) Intermediate-State & End-to-End Deltas (samples=%d)\n", nSamples)
 	for _, wSpec := range []struct{ w, maxR int }{{256, maxR256}, {512, maxR512}} {
 		nb := wSpec.w / 8
 		for r := 1; r <= wSpec.maxR; r++ {
 			steps, invol := runCrossTrajectory(wSpec.w, r, sh, nSamples)
-			// End-to-end displacement delta_{r,0}(x) = C_r(x) ^ x is the last step (k=0, d=r)
+			// End-to-end displacement delta(r,0)(x) = C_r(x) ^ x is the last step (k=0, d=r)
 			end := steps[len(steps)-1]
 			fmt.Printf("Areion-%d C_%-2d end-to-end (k=0, d=%2d) | invol(C_r^2=id)=%.3f | zeroB=%2d/%2d constNZ=%2d/%2d halfB(<=128)=%2d/%2d fullB(256)=%2d/%2d miss=%5d maxChi(nonConst)=%10.1f\n",
 				wSpec.w, r, end.depthD, invol,
