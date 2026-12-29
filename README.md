@@ -33,7 +33,7 @@ Depends only on `golang.org/x/sys/cpu`.
 
 | Category | Exported Symbols | Block / State | Key (`K1 \|\| K2`) | Tweak (`T`) | Summary |
 | :--- | :--- | :---: | :---: | :---: | :--- |
-| **[Types & Constants](API.md#1-types-and-constants)** | `Version` (`"0.4.0"`), `Version{Major,Minor,Patch}`, `Asura{BlockSize,KeySize,TweakSize,Rounds}`, `State256`, `State512`, `Block`, `Block4`, `Key4`, `TierPureGo`..`TierARMCrypto` | 16–64 B | — | — | Version constants (`"0.4.0"`), ASURA parameters, fixed-size byte-array state/block type aliases, and hardware dispatch tier constants |
+| **[Types & Constants](API.md#1-types-and-constants)** | `Version` (`"0.4.1"`), `Version{Major,Minor,Patch}`, `Asura{BlockSize,KeySize,TweakSize,Rounds}`, `State256`, `State512`, `Block`, `Block4`, `Key4`, `TierPureGo`..`TierARMCrypto` | 16–64 B | — | — | Version constants (`"0.4.1"`), ASURA parameters, fixed-size byte-array state/block type aliases, and hardware dispatch tier constants |
 | **[Permutations (P1)](API.md#2-cryptographic-permutations-p1-and-p2-single-block--4-way)** | `Permute{256,512}`, `InversePermute{256,512}`, `*{256,512}x4` | 32 / 64 B | — | — | 10-round Areion-256 and 15-round Areion-512 forward/inverse permutations (Table 1) & 4-way batches |
 | **[Permutations (P2)](API.md#2-cryptographic-permutations-p1-and-p2-single-block--4-way)** | `Permute{256,512}P2`, `InversePermute{256,512}P2`, `*P2x4` | 32 / 64 B | — | — | Domain-separated second permutations `P2 / P2⁻¹` (Table 2, π words 15..29) & 4-way batches |
 | **[Davies-Meyer](API.md#3-davies-meyer-compression-functions)** | `DM256`, `DM512` | 32 / 64 B | — | — | Short-input compression functions returning a 32-byte digest: `P1(m) ⊕ m` and its 256-bit truncation |

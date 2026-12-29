@@ -27,10 +27,10 @@ Version constants, ASURA cipher size constants, fixed-size byte-array type alias
 
 | Constant | Value | Description |
 | :--- | :---: | :--- |
-| `Version` | `"0.4.0"` | Semantic version string |
+| `Version` | `"0.4.1"` | Semantic version string |
 | `VersionMajor` | `0` | Major version number |
 | `VersionMinor` | `4` | Minor version number |
-| `VersionPatch` | `0` | Patch version number |
+| `VersionPatch` | `1` | Patch version number |
 
 #### ASURA 256-Bit Tweakable Block Cipher Constants
 

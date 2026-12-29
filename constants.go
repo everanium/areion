@@ -2,10 +2,10 @@ package areion
 
 // Library version constants.
 const (
-	Version      = "0.4.0"
+	Version      = "0.4.1"
 	VersionMajor = 0
 	VersionMinor = 4
-	VersionPatch = 0
+	VersionPatch = 1
 )
 
 // ASURA 256-bit tweakable block cipher parameters (Tanaka et al., INDOCRYPT 2024, LNCS vol. 15495).
